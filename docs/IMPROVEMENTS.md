@@ -68,13 +68,17 @@ found in the code are listed.
   Covered by four tests in `tests/test_api.py` (unknown id -> 404, same-value /
   repeat deactivation -> 200).
 
-- [ ] **Products created through the API ignore `DEFAULT_ALERT_THRESHOLD_PCT`.**
+- [x] **Products created through the API ignore `DEFAULT_ALERT_THRESHOLD_PCT`.** (done 2026-12-04)
   `api/models.py::ProductBase.alert_threshold_pct` defaults to a literal `40.0`, so a
   `POST /products` without an explicit threshold always stores 40 even when
   `DEFAULT_ALERT_THRESHOLD_PCT` is set otherwise in `.env`; `src/margin_engine.py`
   does honour the setting, so the two disagree. Fix: default the field to
   `src.config.DEFAULT_ALERT_THRESHOLD_PCT`. Check: a test that patches the setting
   (or reloads the model) and posts a product without a threshold.
+  Fixed: `ProductBase.alert_threshold_pct` uses a `default_factory` that reads
+  `src.config.DEFAULT_ALERT_THRESHOLD_PCT` at validation time. Two tests in
+  `tests/test_api.py` patch the setting and check the stored value (default and
+  explicit override).
 
 - [x] **`GET /products/margins/latest` returns 500 on SQLite whenever there is data, and its test accepts that.** (done 2026-11-26)
   `api/routes/products.py::get_latest_margins` selects `CAST(mh.calc_date AS TEXT)`

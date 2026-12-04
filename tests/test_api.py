@@ -109,6 +109,37 @@ class TestProducts:
         assert data["active"] is True
         assert "id" in data
 
+    def test_create_product_default_threshold_follows_setting(
+        self, client, auth_headers, db_session, monkeypatch
+    ):
+        # Without an explicit threshold the API must store DEFAULT_ALERT_THRESHOLD_PCT,
+        # the value margin_engine uses, not a second hard-coded 40.
+        import src.config
+
+        monkeypatch.setattr(src.config, "DEFAULT_ALERT_THRESHOLD_PCT", 25.0)
+        resp = client.post("/products", json={
+            "name": "Default Threshold Product",
+            "cogs_tnd": 10.0,
+            "b2c_price_tnd": 20.0,
+        }, headers=auth_headers)
+        assert resp.status_code == 201
+        assert resp.json()["alert_threshold_pct"] == 25.0
+
+    def test_create_product_explicit_threshold_wins_over_setting(
+        self, client, auth_headers, db_session, monkeypatch
+    ):
+        import src.config
+
+        monkeypatch.setattr(src.config, "DEFAULT_ALERT_THRESHOLD_PCT", 25.0)
+        resp = client.post("/products", json={
+            "name": "Explicit Threshold Product",
+            "cogs_tnd": 10.0,
+            "b2c_price_tnd": 20.0,
+            "alert_threshold_pct": 55.0,
+        }, headers=auth_headers)
+        assert resp.status_code == 201
+        assert resp.json()["alert_threshold_pct"] == 55.0
+
     def test_list_products_after_create(self, client, auth_headers):
         client.post("/products", json={
             "name": "Product A",

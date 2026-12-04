@@ -6,6 +6,14 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+import src.config as _config
+
+
+def _default_alert_threshold() -> float:
+    # Read at validation time so it follows DEFAULT_ALERT_THRESHOLD_PCT, the same
+    # setting src/margin_engine.py uses, instead of a second hard-coded 40.
+    return _config.DEFAULT_ALERT_THRESHOLD_PCT
+
 
 class ProductBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
@@ -13,7 +21,7 @@ class ProductBase(BaseModel):
     cogs_tnd: float = Field(..., gt=0, description="Cost of Goods Sold in TND")
     b2b_price_tnd: Optional[float] = Field(None, gt=0)
     b2c_price_tnd: Optional[float] = Field(None, gt=0)
-    alert_threshold_pct: float = Field(40.0, ge=0, le=100)
+    alert_threshold_pct: float = Field(default_factory=_default_alert_threshold, ge=0, le=100)
 
 
 class ProductCreate(ProductBase):
