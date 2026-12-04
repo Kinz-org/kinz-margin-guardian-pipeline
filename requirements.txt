@@ -13,7 +13,7 @@ analytics-service-toolkit @ git+https://github.com/Kinz-org/analytics-service-to
 
 # ---- Data ----
 pandas>=3.1.1
-numpy>=1.24
+numpy>=2.4.6
 
 # ---- Testing ----
 pytest>=8.0

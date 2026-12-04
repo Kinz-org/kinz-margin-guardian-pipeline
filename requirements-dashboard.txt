@@ -6,7 +6,7 @@ SQLAlchemy>=2.1.8
 streamlit>=1.67.0
 plotly>=5.18
 pandas>=3.1.1
-numpy>=1.24
+numpy>=2.4.6
 
 # Shared toolkit - dashboard/app.py's get_engine() uses astk.db.make_engine,
 # matching api/database.py two files over instead of hand-rolling
