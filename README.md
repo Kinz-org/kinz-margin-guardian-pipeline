@@ -184,7 +184,9 @@ kinz-margin-guardian-pipeline/
 git clone https://github.com/Kinz-org/kinz-margin-guardian-pipeline.git
 cd kinz-margin-guardian-pipeline
 cp .env.example .env
-# Edit .env with your Slack webhook URL + JWT secret
+# Edit .env with your Slack webhook URL, JWT_SECRET and API_PASSWORD.
+# The API refuses to authenticate (503) while either is still the repo default;
+# ALLOW_INSECURE_DEFAULTS=1 lifts that for local development only.
 docker compose up --build -d
 ```
 
