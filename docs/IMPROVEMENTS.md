@@ -93,7 +93,7 @@ found in the code are listed.
   exact row; it also takes the product id from the insert instead of assuming
   `1`, which was never true once earlier tests had used the `products` sequence.
 
-- [ ] **The API starts with publicly known credentials when the env vars are unset.**
+- [x] **The API starts with publicly known credentials when the env vars are unset.** (done 2026-12-07)
   `src/config.py` defaults `JWT_SECRET` to `dev-only-change-me-in-production-please`
   (both branches), `api/auth.py` defaults `API_PASSWORD` to `change_me_in_prod`, and
   `docker-compose.yml` repeats both as `${VAR:-default}` fallbacks. A deployment that
@@ -104,3 +104,34 @@ found in the code are listed.
   is still the shipped default, unless an explicit dev/test flag is set; use
   `hmac.compare_digest`. Check: a test that imports the app with the defaults and no
   dev flag and expects the startup/login failure.
+  Fixed: `api/auth.py` answers 503 on `/auth/token` and on every token check while
+  `JWT_SECRET` or `API_PASSWORD` is still a value published in this repo (or the
+  password is empty), unless `ALLOW_INSECURE_DEFAULTS=1` is set for local dev.
+  Credentials are compared with `hmac.compare_digest`. The API still boots, so
+  `/health` keeps working and the error says which variable to set. Check:
+  `tests/test_auth_defaults.py` (5 of its 6 tests fail on the old `auth.py`).
+
+- [ ] **`PUT /products/{id}` accepts an empty product name.**
+  `ProductBase.name` has `min_length=1`, but `ProductUpdate.name` in `api/models.py`
+  is a bare `Optional[str]`, so `PUT /products/1 {"name": ""}` stores an empty name
+  that `POST /products` would have rejected with 422. The dashboard and Slack alerts
+  then show a nameless product. Fix: give `ProductUpdate.name` the same
+  `Field(None, min_length=1, max_length=255)`. Check: an API test expecting 422 for
+  an empty name on PUT.
+
+- [ ] **`/auth/token` has no limit of its own against password guessing.**
+  `api/main.py` sets one `default_limits=["120/minute"]` for the whole app, and
+  `login()` has no `@limiter.limit(...)`, so one address can try 120 passwords a
+  minute (~170,000 a day) against the single `API_USER` account. Fix: decorate
+  `login` with a tight limit (for example `5/minute`; slowapi needs the endpoint to
+  take `request: Request`). Check: a test that posts six bad logins and expects the
+  sixth to get 429.
+
+- [ ] **`verify_token` accepts tokens with no expiry or subject.**
+  `jwt.decode(token, JWT_SECRET, algorithms=[...])` in `api/auth.py` does not require
+  `exp`, so a validly-signed token without one never expires, and one without `sub`
+  is accepted with `email=None`; `get_current_user` also falls back to
+  `role="admin"` when the claim is missing. Fix: pass
+  `options={"require": ["exp", "sub"]}` and stop defaulting the role to admin.
+  Check: tests that sign tokens missing `exp` or `sub` with the test secret and
+  expect 401.

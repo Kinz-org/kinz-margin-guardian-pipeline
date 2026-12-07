@@ -23,6 +23,8 @@ _DB_fd, _DB_PATH = tempfile.mkstemp(suffix=".db")
 os.environ["DATABASE_URL"] = f"sqlite:///{_DB_PATH}"
 os.environ.setdefault("API_USER", "test@kinzoils.com")
 os.environ.setdefault("API_PASSWORD", "testpass")
+# Auth refuses the JWT secret shipped in src/config.py, so tests use their own.
+os.environ.setdefault("JWT_SECRET", "test-only-jwt-secret-not-the-shipped-default")
 
 import pytest
 from sqlalchemy import create_engine, text
