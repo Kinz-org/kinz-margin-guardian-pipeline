@@ -111,7 +111,10 @@ found in the code are listed.
   `/health` keeps working and the error says which variable to set. Check:
   `tests/test_auth_defaults.py` (5 of its 6 tests fail on the old `auth.py`).
 
-- [ ] **`PUT /products/{id}` accepts an empty product name.**
+- [x] **`PUT /products/{id}` accepts an empty product name.** (done 2026-12-09)
+  `ProductUpdate.name` now has the same `Field(None, min_length=1, max_length=255)`
+  as `ProductBase.name`. Check: `tests/test_api.py::test_update_product_empty_name_returns_422`
+  and `test_update_product_overlong_name_returns_422` (both fail on the old model).
   `ProductBase.name` has `min_length=1`, but `ProductUpdate.name` in `api/models.py`
   is a bare `Optional[str]`, so `PUT /products/1 {"name": ""}` stores an empty name
   that `POST /products` would have rejected with 422. The dashboard and Slack alerts
