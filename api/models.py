@@ -29,7 +29,8 @@ class ProductCreate(ProductBase):
 
 
 class ProductUpdate(BaseModel):
-    name: Optional[str] = None
+    # Same bounds as ProductBase.name: PUT must not store a name POST would refuse.
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
     category: Optional[str] = None
     cogs_tnd: Optional[float] = Field(None, gt=0)
     b2b_price_tnd: Optional[float] = Field(None, gt=0)

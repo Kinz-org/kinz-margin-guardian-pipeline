@@ -169,6 +169,26 @@ class TestProducts:
         assert resp.status_code == 200
         assert resp.json()["cogs_tnd"] == 15.0
 
+    def test_update_product_empty_name_returns_422(self, client, auth_headers):
+        create = client.post("/products", json={
+            "name": "Keeps Its Name",
+            "cogs_tnd": 10.0,
+        }, headers=auth_headers)
+        pid = create.json()["id"]
+        resp = client.put(f"/products/{pid}", json={"name": ""}, headers=auth_headers)
+        assert resp.status_code == 422
+        listed = client.get("/products", headers=auth_headers).json()
+        assert [p["name"] for p in listed if p["id"] == pid] == ["Keeps Its Name"]
+
+    def test_update_product_overlong_name_returns_422(self, client, auth_headers):
+        create = client.post("/products", json={
+            "name": "Short",
+            "cogs_tnd": 10.0,
+        }, headers=auth_headers)
+        pid = create.json()["id"]
+        resp = client.put(f"/products/{pid}", json={"name": "x" * 256}, headers=auth_headers)
+        assert resp.status_code == 422
+
     def test_update_nonexistent_product_returns_404(self, client, auth_headers):
         resp = client.put("/products/99999", json={"name": "Ghost"}, headers=auth_headers)
         assert resp.status_code == 404
