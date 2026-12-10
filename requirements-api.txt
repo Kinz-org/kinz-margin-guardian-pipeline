@@ -2,7 +2,7 @@
 python-dotenv>=1.2.4
 psycopg[binary]>=3.3.9
 psycopg2-binary>=2.9.13
-SQLAlchemy>=2.1.8
+SQLAlchemy>=2.1.10
 pydantic>=2.14.4
 fastapi>=0.165.0
 uvicorn[standard]>=0.55.0

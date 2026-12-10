@@ -4,7 +4,7 @@
 # ---- Core ----
 python-dotenv>=1.2.4
 psycopg[binary]>=3.3.9
-SQLAlchemy>=2.1.8
+SQLAlchemy>=2.1.10
 pydantic>=2.14.4
 
 # Shared toolkit - src/alert_manager delegates Slack delivery to astk.alerts
