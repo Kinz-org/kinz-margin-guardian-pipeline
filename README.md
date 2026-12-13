@@ -98,6 +98,7 @@ kinz-margin-guardian-pipeline/
 ├── LICENSE
 ├── .env.example
 ├── .gitignore
+├── .pre-commit-config.yaml      # ruff hooks
 ├── docker-compose.yml
 ├── Makefile
 ├── requirements.txt            # shared deps + pytest/ruff (used by make setup)
@@ -106,6 +107,7 @@ kinz-margin-guardian-pipeline/
 ├── requirements-airflow.txt
 │
 ├── .github/
+│   ├── ISSUE_TEMPLATE/bug_report.md
 │   ├── dependabot.yml
 │   └── workflows/ci.yml
 │
@@ -116,18 +118,21 @@ kinz-margin-guardian-pipeline/
 │   └── plugins/                 # empty (.gitkeep), mounted into the Airflow containers
 │
 ├── api/
+│   ├── __init__.py
 │   ├── main.py
 │   ├── auth.py
 │   ├── models.py
 │   ├── database.py
 │   ├── Dockerfile
 │   └── routes/
+│       ├── __init__.py
 │       ├── products.py
 │       ├── thresholds.py
 │       └── alerts.py
 │
 ├── dashboard/
 │   ├── app.py
+│   ├── analysis.py              # pure data helpers behind app.py (tested)
 │   └── Dockerfile
 │
 ├── analytics/
@@ -156,6 +161,7 @@ kinz-margin-guardian-pipeline/
 │   ├── test_alert_manager.py
 │   ├── test_api.py
 │   ├── test_api_without_astk.py
+│   ├── test_auth_defaults.py
 │   ├── test_cors.py
 │   ├── test_dag_logic.py
 │   ├── test_dashboard_analysis.py
