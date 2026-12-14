@@ -116,8 +116,12 @@ def client(db_session):
     pytest.importorskip("jwt")
     pytest.importorskip("slowapi")
     from api.database import get_db
-    from api.main import app
+    from api.main import app, limiter
     from fastapi.testclient import TestClient
+
+    # Every TestClient request comes from the same address, so without a reset
+    # the login limit (5/minute) would spill over from one test to the next.
+    limiter.reset()
 
     def _override_get_db():
         try:

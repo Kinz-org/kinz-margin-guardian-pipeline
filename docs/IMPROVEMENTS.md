@@ -122,13 +122,19 @@ found in the code are listed.
   `Field(None, min_length=1, max_length=255)`. Check: an API test expecting 422 for
   an empty name on PUT.
 
-- [ ] **`/auth/token` has no limit of its own against password guessing.**
+- [x] **`/auth/token` has no limit of its own against password guessing.** (done 2026-12-14)
   `api/main.py` sets one `default_limits=["120/minute"]` for the whole app, and
   `login()` has no `@limiter.limit(...)`, so one address can try 120 passwords a
   minute (~170,000 a day) against the single `API_USER` account. Fix: decorate
   `login` with a tight limit (for example `5/minute`; slowapi needs the endpoint to
   take `request: Request`). Check: a test that posts six bad logins and expects the
   sixth to get 429.
+  Fixed: `login()` carries `@limiter.limit(LOGIN_RATE_LIMIT)` (new setting, default
+  `5/minute`, in `src/config.py` and `.env.example`), counting successes and failures
+  alike, and the app now registers slowapi's `RateLimitExceeded` handler so the
+  decorator answers 429 instead of 500. The test `client` fixture resets the limiter
+  per test. Check: `tests/test_login_rate_limit.py` (the two 429 tests fail on the
+  old `main.py`).
 
 - [ ] **`verify_token` accepts tokens with no expiry or subject.**
   `jwt.decode(token, JWT_SECRET, algorithms=[...])` in `api/auth.py` does not require
@@ -138,3 +144,22 @@ found in the code are listed.
   `options={"require": ["exp", "sub"]}` and stop defaulting the role to admin.
   Check: tests that sign tokens missing `exp` or `sub` with the test secret and
   expect 401.
+
+- [ ] **`PUT /thresholds/{id}` changes a product without touching `updated_at`.**
+  `api/routes/thresholds.py::update_threshold` runs
+  `UPDATE products SET alert_threshold_pct = :thr WHERE id = :pid` only, while
+  `PUT /products/{id}` and `DELETE /products/{id}` both set `updated_at`. A threshold
+  changed through the dedicated route therefore leaves `updated_at` at its old value,
+  so `GET /products` shows the product as unchanged since before the edit. Fix: set
+  `updated_at` there too, with the same `_naive_utcnow()` the products routes use.
+  Check: an API test that reads `updated_at`, calls `PUT /thresholds/{id}`, and
+  expects `updated_at` to have moved.
+
+- [ ] **`GET /products/margins/latest` drops every product not priced on the newest date.**
+  `api/routes/products.py::get_latest_margins` filters on
+  `mh.calc_date = (SELECT MAX(calc_date) FROM margin_history)`, one date for the whole
+  table. A product whose last margin row is older (no competitor price that day, or
+  added after a partial run) disappears from the response, although the route says it
+  returns "the latest margins for all products". Fix: take each product's own latest
+  row (`MAX(calc_date)` per `product_id`). Check: an API test with product A priced on
+  two days and product B only on the first, expecting both, each with its latest row.
