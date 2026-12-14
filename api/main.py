@@ -1,10 +1,11 @@
 """FastAPI entrypoint for the Kinz Margin Guardian backend."""
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -14,7 +15,7 @@ from api.auth import create_access_token, authenticate_user
 from api.database import engine, healthcheck
 from api.models import Token, TokenRequest
 from api.routes import products, thresholds, alerts
-from src.config import CORS_ALLOW_ORIGINS
+from src.config import CORS_ALLOW_ORIGINS, LOGIN_RATE_LIMIT
 
 app = FastAPI(
     title="Kinz Margin Guardian API",
@@ -25,6 +26,9 @@ app = FastAPI(
 # Rate limiting
 limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
 app.state.limiter = limiter
+# Routes with their own @limiter.limit raise RateLimitExceeded from inside the
+# endpoint, so the app needs the handler that turns it into a 429.
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 # CORS: only the origins listed in CORS_ALLOW_ORIGINS (default: the Streamlit
@@ -65,8 +69,14 @@ def health():
 
 
 @app.post("/auth/token", response_model=Token)
-def login(req: TokenRequest):
-    """Authenticate and return a JWT access token."""
+@limiter.limit(LOGIN_RATE_LIMIT)
+def login(request: Request, req: TokenRequest):
+    """Authenticate and return a JWT access token.
+
+    Limited to ``LOGIN_RATE_LIMIT`` attempts per client address (default
+    5/minute), counting successes and failures alike, against password guessing.
+    ``request`` is unused here but slowapi needs it to key the limit.
+    """
     if not authenticate_user(req.email, req.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

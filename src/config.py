@@ -30,6 +30,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULT_CORS_ALLOW_ORIGINS = "http://localhost:8501"
 
+# POST /auth/token guards the single API_USER account, so it gets a limit far
+# below the app-wide 120/minute: at 5/minute a guesser gets ~7,200 tries a day
+# instead of ~170,000.
+DEFAULT_LOGIN_RATE_LIMIT = "5/minute"
+
 
 def parse_cors_origins(raw: str | None) -> list[str]:
     """Turn the comma-separated ``CORS_ALLOW_ORIGINS`` value into an origin list.
@@ -82,6 +87,9 @@ try:
         # Browser origins allowed to call the API (comma-separated; "*" ignored)
         cors_allow_origins: str = DEFAULT_CORS_ALLOW_ORIGINS
 
+        # Attempts per client address on POST /auth/token (slowapi syntax)
+        login_rate_limit: str = DEFAULT_LOGIN_RATE_LIMIT
+
     settings = load_settings(GuardianSettings)
 
     # -----------------------------------------------------------------------
@@ -103,6 +111,8 @@ try:
 
     CORS_ALLOW_ORIGINS = parse_cors_origins(settings.cors_allow_origins)
 
+    LOGIN_RATE_LIMIT = settings.login_rate_limit
+
 except ModuleNotFoundError:  # pragma: no cover - exercised only in the lightweight CI env
     settings = None
 
@@ -123,3 +133,5 @@ except ModuleNotFoundError:  # pragma: no cover - exercised only in the lightwei
     PRICE_RETENTION_DAYS = int(os.getenv("PRICE_RETENTION_DAYS", "90"))
 
     CORS_ALLOW_ORIGINS = parse_cors_origins(os.getenv("CORS_ALLOW_ORIGINS"))
+
+    LOGIN_RATE_LIMIT = os.getenv("LOGIN_RATE_LIMIT", DEFAULT_LOGIN_RATE_LIMIT)
