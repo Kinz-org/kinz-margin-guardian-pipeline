@@ -136,7 +136,11 @@ found in the code are listed.
   per test. Check: `tests/test_login_rate_limit.py` (the two 429 tests fail on the
   old `main.py`).
 
-- [ ] **`verify_token` accepts tokens with no expiry or subject.**
+- [x] **`verify_token` accepts tokens with no expiry or subject.** (done 2026-12-16)
+  `jwt.decode` now passes `options={"require": ["exp", "sub"]}` and
+  `get_current_user` returns the token's own `role` (or `None`), never a default
+  admin. Regression tests in `tests/test_token_claims.py` (3 of 5 fail against the
+  pre-fix code; the other 2 pin that well-formed and login-issued tokens still pass).
   `jwt.decode(token, JWT_SECRET, algorithms=[...])` in `api/auth.py` does not require
   `exp`, so a validly-signed token without one never expires, and one without `sub`
   is accepted with `email=None`; `get_current_user` also falls back to
