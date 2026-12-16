@@ -71,7 +71,14 @@ def verify_token(token: str) -> dict:
     """Verify a JWT token and return its claims."""
     ensure_secure_auth_config()
     try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        # A signed token without exp would never expire, and one without sub
+        # identifies nobody; PyJWT only checks exp when it is present.
+        payload = jwt.decode(
+            token,
+            JWT_SECRET,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["exp", "sub"]},
+        )
         return payload
     except jwt.ExpiredSignatureError:
         raise HTTPException(
@@ -100,4 +107,5 @@ def authenticate_user(email: str, password: str) -> bool:
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     """FastAPI dependency: verify JWT and return user info."""
     payload = verify_token(credentials.credentials)
-    return {"email": payload.get("sub"), "role": payload.get("role", "admin")}
+    # No default role: a token that was not issued with one gets none, never admin.
+    return {"email": payload["sub"], "role": payload.get("role")}
