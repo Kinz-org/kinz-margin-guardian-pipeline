@@ -149,7 +149,10 @@ found in the code are listed.
   Check: tests that sign tokens missing `exp` or `sub` with the test secret and
   expect 401.
 
-- [ ] **`PUT /thresholds/{id}` changes a product without touching `updated_at`.**
+- [x] **`PUT /thresholds/{id}` changes a product without touching `updated_at`.** (done 2026-12-21)
+  Fixed: the `UPDATE` also sets `updated_at = _naive_utcnow()` (shared with the
+  products routes). Check: `tests/test_api.py::TestThresholds::test_update_threshold_moves_updated_at`
+  (fails on the old route: `updated_at` stays at the back-dated value).
   `api/routes/thresholds.py::update_threshold` runs
   `UPDATE products SET alert_threshold_pct = :thr WHERE id = :pid` only, while
   `PUT /products/{id}` and `DELETE /products/{id}` both set `updated_at`. A threshold
@@ -167,3 +170,24 @@ found in the code are listed.
   returns "the latest margins for all products". Fix: take each product's own latest
   row (`MAX(calc_date)` per `product_id`). Check: an API test with product A priced on
   two days and product B only on the first, expecting both, each with its latest row.
+
+- [ ] **A product threshold of 0% is silently replaced by the 40% default in the DAG's alert check.**
+  `src/dag_logic.py::build_alert_data` reads the threshold as
+  `float(row[4]) if row[4] else DEFAULT_ALERT_THRESHOLD_PCT`. `0.0` is falsy, so a
+  product whose `alert_threshold_pct` is 0 (allowed by the API: `ge=0`, the way to say
+  "never alert on this one") is checked against 40% instead and raises B2C/B2B alerts
+  (and Slack notifications) for any margin under 40%. Verified:
+  `build_alert_data([(1, "X", 30.0, 20.0, 0.0, 10, 20, 17)])` returns two alerts with
+  `threshold_pct: 40.0`. Fix: fall back only when the value `is None`. Check: a
+  `tests/` case with threshold `0.0` expecting no alerts, plus one with `None`
+  still using the default.
+
+- [ ] **`PUT /products/{id}` cannot clear an optional field and ignores the attempt silently.**
+  `api/routes/products.py::update_product` builds the `UPDATE` from fields whose value
+  `is not None`, so `{"name": "X", "b2b_price_tnd": null}` (or `"category": null`)
+  updates the name, drops the null without a word, and answers 200 with the old B2B
+  price still set. A caller removing a wrong price believes it is gone. Fix: use
+  `prod.model_dump(exclude_unset=True)` so an explicit `null` is written for the
+  nullable columns (`category`, `b2b_price_tnd`, `b2c_price_tnd`), and keep rejecting
+  `null` for `name`, `cogs_tnd`, `alert_threshold_pct` and `active` with 422. Check: an
+  API test that sets `b2b_price_tnd` to null and reads it back as `None`.

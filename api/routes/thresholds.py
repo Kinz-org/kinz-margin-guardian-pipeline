@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from api.auth import get_current_user
 from api.database import get_db
 from api.models import ThresholdUpdate
+from api.routes.products import _naive_utcnow
 
 router = APIRouter()
 
@@ -25,8 +26,8 @@ def list_thresholds(db: Session = Depends(get_db), user=Depends(get_current_user
 def update_threshold(product_id: int, thr: ThresholdUpdate, db: Session = Depends(get_db), user=Depends(get_current_user)):
     """Update the alert threshold for a specific product."""
     result = db.execute(text(
-        "UPDATE products SET alert_threshold_pct = :thr WHERE id = :pid"
-    ), {"thr": thr.alert_threshold_pct, "pid": product_id})
+        "UPDATE products SET alert_threshold_pct = :thr, updated_at = :now WHERE id = :pid"
+    ), {"thr": thr.alert_threshold_pct, "pid": product_id, "now": _naive_utcnow()})
     # rowcount is the number of rows MATCHED by the WHERE clause (SQLite and
     # PostgreSQL), so 0 means the id does not exist, not "value unchanged".
     if result.rowcount == 0:
