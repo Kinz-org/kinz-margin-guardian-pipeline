@@ -291,6 +291,28 @@ class TestThresholds:
         assert resp.status_code == 200
         assert resp.json()["threshold_pct"] == 25.0
 
+    def test_update_threshold_moves_updated_at(self, client, auth_headers, db_session):
+        """PUT /thresholds changes the product, so it must bump updated_at like PUT /products."""
+        from sqlalchemy import text
+
+        pid = client.post("/products", json={
+            "name": "Threshold Timestamp", "cogs_tnd": 10.0, "alert_threshold_pct": 40.0,
+        }, headers=auth_headers).json()["id"]
+        db_session.execute(
+            text("UPDATE products SET updated_at = '2020-01-01 00:00:00' WHERE id = :pid"),
+            {"pid": pid},
+        )
+        db_session.commit()
+
+        resp = client.put(f"/thresholds/{pid}", json={"alert_threshold_pct": 25.0}, headers=auth_headers)
+        assert resp.status_code == 200
+
+        products = {p["id"]: p for p in client.get("/products", headers=auth_headers).json()}
+        updated_at = products[pid]["updated_at"]
+        assert updated_at is not None
+        assert not str(updated_at).startswith("2020-01-01"), updated_at
+        assert products[pid]["alert_threshold_pct"] == 25.0
+
     def test_update_threshold_nonexistent_product_returns_404(self, client, auth_headers):
         resp = client.put("/thresholds/99999", json={"alert_threshold_pct": 25.0}, headers=auth_headers)
         assert resp.status_code == 404
