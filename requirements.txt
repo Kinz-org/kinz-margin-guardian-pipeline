@@ -17,5 +17,5 @@ numpy>=2.4.6
 
 # ---- Testing ----
 pytest>=9.2.0
-ruff>=0.4
+ruff>=0.17.8
 httpx>=0.29.0
