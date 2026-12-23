@@ -96,14 +96,22 @@ def deactivate_product(product_id: int, db: Session = Depends(get_db), user=Depe
 
 @router.get("/margins/latest", response_model=list[MarginResponse])
 def get_latest_margins(db: Session = Depends(get_db), user=Depends(get_current_user)):
-    """Get the latest margins for all products."""
+    """Get each product's most recent margin row.
+
+    Each product gets its own latest ``calc_date``: a product with no margin
+    row on the newest date in the table (no competitor price that day, or a
+    partial run) still appears, with its last known margins.
+    """
     result = db.execute(text("""
         SELECT mh.product_id, p.name as product_name, CAST(mh.calc_date AS TEXT) AS calc_date,
                mh.b2c_margin_pct, mh.b2b_margin_pct, mh.b2c_price_tnd,
                mh.b2b_price_tnd, mh.cogs_tnd
         FROM margin_history mh
         JOIN products p ON mh.product_id = p.id
-        WHERE mh.calc_date = (SELECT MAX(calc_date) FROM margin_history)
+        WHERE mh.calc_date = (
+            SELECT MAX(latest.calc_date) FROM margin_history latest
+            WHERE latest.product_id = mh.product_id
+        )
         ORDER BY mh.b2c_margin_pct ASC
     """))
     return [dict(row._mapping) for row in result.fetchall()]
