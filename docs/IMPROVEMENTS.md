@@ -162,7 +162,7 @@ found in the code are listed.
   Check: an API test that reads `updated_at`, calls `PUT /thresholds/{id}`, and
   expects `updated_at` to have moved.
 
-- [ ] **`GET /products/margins/latest` drops every product not priced on the newest date.**
+- [x] **`GET /products/margins/latest` drops every product not priced on the newest date.** (done 2026-12-23)
   `api/routes/products.py::get_latest_margins` filters on
   `mh.calc_date = (SELECT MAX(calc_date) FROM margin_history)`, one date for the whole
   table. A product whose last margin row is older (no competitor price that day, or

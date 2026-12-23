@@ -259,6 +259,45 @@ class TestProducts:
         }]
 
 
+    def test_get_latest_margins_uses_each_products_own_latest_date(
+        self, client, auth_headers, db_session
+    ):
+        """A product not priced on the newest date still appears, with its latest row.
+
+        Used to filter on one global MAX(calc_date), so product B (last priced
+        2026-01-01) vanished once product A had a 2026-01-02 row.
+        """
+        from sqlalchemy import text
+        pid_a = db_session.execute(text(
+            "INSERT INTO products (name, cogs_tnd, active) VALUES ('A', 10.0, 1)"
+        )).lastrowid
+        pid_b = db_session.execute(text(
+            "INSERT INTO products (name, cogs_tnd, active) VALUES ('B', 8.0, 1)"
+        )).lastrowid
+        insert = text(
+            "INSERT INTO margin_history (product_id, calc_date, b2c_margin_pct, b2b_margin_pct, "
+            "b2c_price_tnd, b2b_price_tnd, cogs_tnd) VALUES "
+            "(:pid, :d, :c, :b, :cp, :bp, :cogs)"
+        )
+        db_session.execute(insert, {"pid": pid_a, "d": "2026-01-01", "c": 50.0, "b": 40.0,
+                                    "cp": 20.0, "bp": 16.667, "cogs": 10.0})
+        db_session.execute(insert, {"pid": pid_a, "d": "2026-01-02", "c": 60.0, "b": 50.0,
+                                    "cp": 25.0, "bp": 20.0, "cogs": 10.0})
+        db_session.execute(insert, {"pid": pid_b, "d": "2026-01-01", "c": 20.0, "b": 10.0,
+                                    "cp": 10.0, "bp": 8.889, "cogs": 8.0})
+        db_session.commit()
+        resp = client.get("/products/margins/latest", headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+        # Ordered by b2c_margin_pct ascending: B (20%) before A (60%).
+        assert resp.json() == [
+            {"product_id": pid_b, "product_name": "B", "calc_date": "2026-01-01",
+             "b2c_margin_pct": 20.0, "b2b_margin_pct": 10.0,
+             "b2c_price_tnd": 10.0, "b2b_price_tnd": 8.889, "cogs_tnd": 8.0},
+            {"product_id": pid_a, "product_name": "A", "calc_date": "2026-01-02",
+             "b2c_margin_pct": 60.0, "b2b_margin_pct": 50.0,
+             "b2c_price_tnd": 25.0, "b2b_price_tnd": 20.0, "cogs_tnd": 10.0},
+        ]
+
 # ─── Thresholds ─────────────────────────────────────────────────────
 
 class TestThresholds:
