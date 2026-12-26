@@ -146,12 +146,14 @@ kinz-margin-guardian-pipeline/
 │   ├── init_db.sql
 │   ├── price_floor.py
 │   ├── seed_products.py
-│   └── simulate_competitor_prices.py
+│   ├── simulate_competitor_prices.py
+│   └── stress_grid.py
 │
 ├── src/
 │   ├── __init__.py
 │   ├── margin_engine.py
 │   ├── price_floor.py
+│   ├── stress.py
 │   ├── alert_manager.py
 │   ├── dag_logic.py
 │   └── config.py
@@ -170,7 +172,8 @@ kinz-margin-guardian-pipeline/
 │   ├── test_env_example.py
 │   ├── test_margin_engine.py
 │   ├── test_price_floor.py
-│   └── test_readme_claims.py
+│   ├── test_readme_claims.py
+│   └── test_stress.py
 │
 └── .streamlit/config.toml
 ```
@@ -237,6 +240,20 @@ its rounding of margins to two decimals, so the two can't disagree.
 .venv/bin/python scripts/price_floor.py                # the demo catalogue
 .venv/bin/python scripts/price_floor.py --cogs 30      # one product: 58.819 TND
 .venv/bin/python scripts/price_floor.py --cogs 30 --price 62 --threshold 35
+```
+
+`scripts/stress_grid.py` looks at the other side of the squeeze, supplier costs,
+and at both sides together. For each product it prints the COGS ceiling: the
+highest cost, to the millime, that still clears the threshold at today's
+competitor price, and how much the current cost can still rise. Then it prints a
+grid of how many products would alert for each competitor-price drop (rows) and
+COGS rise (columns). Every cell is counted by the real engine, so the 0% / 0%
+cell is exactly the number of products `demo.py` flags for the same seed.
+
+```bash
+.venv/bin/python scripts/stress_grid.py                # seed 42, default steps
+.venv/bin/python scripts/stress_grid.py --price-drops 0,10,20 --cogs-rises 0,15,30
+.venv/bin/python scripts/stress_grid.py --threshold 35 --json /tmp/stress.json
 ```
 
 ---
