@@ -137,7 +137,11 @@ def build_alert_data(
         product_name = row[1]
         b2c_margin = float(row[2])
         b2b_margin = float(row[3])
-        threshold = float(row[4]) if row[4] else DEFAULT_ALERT_THRESHOLD_PCT
+        # Fall back only when the threshold is NULL: 0.0 is a real setting
+        # (alert only on negative margins) and must not become the default.
+        threshold = (
+            float(row[4]) if row[4] is not None else DEFAULT_ALERT_THRESHOLD_PCT
+        )
         cogs = float(row[5])
         b2c_price = float(row[6])
         b2b_price = float(row[7])

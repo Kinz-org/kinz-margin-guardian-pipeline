@@ -171,7 +171,15 @@ found in the code are listed.
   row (`MAX(calc_date)` per `product_id`). Check: an API test with product A priced on
   two days and product B only on the first, expecting both, each with its latest row.
 
-- [ ] **A product threshold of 0% is silently replaced by the 40% default in the DAG's alert check.**
+- [x] **A product threshold of 0% is silently replaced by the 40% default in the DAG's alert check.** (done 2026-12-28)
+  Fixed: `build_alert_data` falls back to `DEFAULT_ALERT_THRESHOLD_PCT` only when the
+  threshold `is None`. Note that 0% does not mean "never alert": `check_margin_threshold`
+  is a strict `<`, so a 0% threshold still alerts on a negative margin (a sale below
+  cost), which is the intended reading. Check: three new cases in
+  `tests/test_dag_logic.py::TestBuildAlertData` (`0.0` and `Decimal("0.00")` with
+  positive margins give no alert; `0.0` with a -2.94% B2B margin gives one B2B alert at
+  `threshold_pct == 0.0`); all three fail on the old line, the existing `None` test still
+  pins the 40% fallback.
   `src/dag_logic.py::build_alert_data` reads the threshold as
   `float(row[4]) if row[4] else DEFAULT_ALERT_THRESHOLD_PCT`. `0.0` is falsy, so a
   product whose `alert_threshold_pct` is 0 (allowed by the API: `ge=0`, the way to say
@@ -191,3 +199,46 @@ found in the code are listed.
   nullable columns (`category`, `b2b_price_tnd`, `b2c_price_tnd`), and keep rejecting
   `null` for `name`, `cogs_tnd`, `alert_threshold_pct` and `active` with 422. Check: an
   API test that sets `b2b_price_tnd` to null and reads it back as `None`.
+
+- [ ] **The DAG's Slack task almost never marks the alerts it sent as `notified`.**
+  `airflow/dags/margin_guardian_dag.py::send_slack_alerts_task` takes `now_str` (UTC,
+  truncated to the minute) *after* sending, then runs
+  `UPDATE alerts SET notified = true WHERE notified = false AND alert_date >= :d`.
+  But the alerts were inserted earlier, by `check_thresholds_task`, with
+  `alert_date TIMESTAMP DEFAULT NOW()` (`scripts/init_db.sql`), so their timestamp is
+  before `now_str` unless both tasks ran within the same clock minute (and `NOW()` is
+  the server's timezone, not necessarily UTC). The alerts stay `notified = false`, so
+  `GET /alerts` and the dashboard report delivered alerts as never sent. Fix: mark the
+  alerts by the ids inserted in this run (pass them through XCom with `alert_data`), or
+  capture the cutoff timestamp before the insert. Check: move the marking query into
+  `src/dag_logic.py` (or a helper taking a connection) and test on SQLite that an alert
+  inserted a minute before the marking call ends up `notified = 1`.
+
+- [ ] **Re-running `check_thresholds` for a date duplicates its alerts.**
+  `check_thresholds_task` appends to `alerts` with no prior delete, unlike
+  `ingest_competitor_prices` and `calculate_margins_task`, which both delete the
+  execution date's rows first "(idempotent re-run)". The DAG has `retries: 1`, and
+  clearing the task in Airflow re-runs it, so one margin breach yields two (or more)
+  rows in `alerts` and, through XCom, a second Slack message. Fix: delete that run's
+  alerts first (alerts need a date key tied to the execution date, since `alert_date` is
+  the insert time), or skip products already alerted for that date and type. Check:
+  call the threshold step twice for the same date against SQLite and expect one alert
+  per (product, type).
+
+- [ ] **`validate_ingested_data` checks a window around today, not around the execution date.**
+  Its two queries use `price_date >= CURRENT_DATE - INTERVAL '30 days'`, while the
+  module docstring says all task callables use the execution date (`context['ds']`) and
+  every other task does. On a backfill or a late catch-up run for a date more than 30
+  days back, the window misses the prices task 1 just inserted for that date, so
+  validation either short-circuits the run ("No prices found") or validates other days'
+  data instead of the run's own. Fix: bind `:d = exec_date` and use
+  `price_date BETWEEN :d - 30 days AND :d`. Check: grep shows no `CURRENT_DATE` in the
+  DAG; ideally the window bounds come from a small `src/dag_logic.py` helper with a test.
+
+- [ ] **Alert messages round the threshold to a whole percent, so some alerts read as if the margin were above it.**
+  `src/alert_manager.py::format_alert_message` and `_build_alert` format
+  `threshold_pct` with `:.0f`, while thresholds accept decimals (`NUMERIC(5,2)`, API
+  `ge=0, le=100`). Verified: `format_alert_message("X", "B2C", 40.2, 40.4)` returns
+  `"... dropped to 40.20% (threshold: 40%)"`, a margin that looks above its threshold,
+  stored in `alerts.message` and sent to Slack. Fix: format the threshold like the
+  margin (`:.2f`, or `:g`). Check: a test asserting that message contains `40.40%`.
