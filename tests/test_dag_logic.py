@@ -172,3 +172,29 @@ class TestBuildAlertData:
         alerts = build_alert_data(rows)
         assert len(alerts) == 1
         assert alerts[0]["threshold_pct"] == 40.0
+
+    def test_zero_threshold_is_not_replaced_by_default(self):
+        """A 0% threshold is a real setting, not a missing one.
+
+        B2C 30% and B2B 20% are both under the 40% default but above 0%,
+        so a 0% threshold must raise no alert at all.
+        """
+        rows = [(1, "X", 30.0, 20.0, 0.0, 10.0, 20.0, 17.0)]
+        assert build_alert_data(rows) == []
+
+    def test_zero_threshold_still_alerts_on_negative_margin(self):
+        """With a 0% threshold, only a margin below 0% (a loss) alerts."""
+        # B2C = 12.5% >= 0 → no alert. B2B = -2.94% < 0 → alert.
+        rows = [(1, "A", 12.5, -2.94, 0.0, 35.0, 40.0, 34.0)]
+        alerts = build_alert_data(rows)
+        assert len(alerts) == 1
+        assert alerts[0]["alert_type"] == "B2B"
+        assert alerts[0]["threshold_pct"] == 0.0
+        assert alerts[0]["margin_pct"] == -2.94
+
+    def test_zero_threshold_from_decimal_column(self):
+        """Postgres NUMERIC arrives as Decimal; Decimal('0') must stay 0%."""
+        from decimal import Decimal
+
+        rows = [(1, "X", 30.0, 20.0, Decimal("0.00"), 10.0, 20.0, 17.0)]
+        assert build_alert_data(rows) == []
