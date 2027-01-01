@@ -189,6 +189,49 @@ class TestProducts:
         resp = client.put(f"/products/{pid}", json={"name": "x" * 256}, headers=auth_headers)
         assert resp.status_code == 422
 
+    def test_update_product_explicit_null_clears_nullable_fields(self, client, auth_headers):
+        """An explicit null on a nullable column is written, not silently dropped."""
+        create = client.post("/products", json={
+            "name": "Has Prices",
+            "category": "Huiles",
+            "cogs_tnd": 10.0,
+            "b2b_price_tnd": 18.0,
+            "b2c_price_tnd": 25.0,
+        }, headers=auth_headers)
+        pid = create.json()["id"]
+        resp = client.put(f"/products/{pid}", json={
+            "name": "Renamed",
+            "b2b_price_tnd": None,
+            "category": None,
+        }, headers=auth_headers)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["name"] == "Renamed"
+        assert body["b2b_price_tnd"] is None
+        assert body["category"] is None
+        # Omitted fields are left alone.
+        assert body["b2c_price_tnd"] == 25.0
+        listed = [p for p in client.get("/products", headers=auth_headers).json() if p["id"] == pid]
+        assert listed[0]["b2b_price_tnd"] is None
+        assert listed[0]["category"] is None
+
+    @pytest.mark.parametrize("field", ["name", "cogs_tnd", "alert_threshold_pct", "active"])
+    def test_update_product_null_on_required_field_returns_422(self, client, auth_headers, field):
+        """null on a NOT NULL / required field is refused, not silently ignored."""
+        create = client.post("/products", json={
+            "name": "Keeps Values",
+            "cogs_tnd": 10.0,
+            "b2b_price_tnd": 18.0,
+        }, headers=auth_headers)
+        pid = create.json()["id"]
+        before = create.json()
+        resp = client.put(f"/products/{pid}", json={field: None, "b2b_price_tnd": 20.0},
+                          headers=auth_headers)
+        assert resp.status_code == 422
+        listed = [p for p in client.get("/products", headers=auth_headers).json() if p["id"] == pid]
+        assert listed[0][field] == before[field]
+        assert listed[0]["b2b_price_tnd"] == 18.0
+
     def test_update_nonexistent_product_returns_404(self, client, auth_headers):
         resp = client.put("/products/99999", json={"name": "Ghost"}, headers=auth_headers)
         assert resp.status_code == 404

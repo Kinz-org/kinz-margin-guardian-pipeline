@@ -190,7 +190,12 @@ found in the code are listed.
   `tests/` case with threshold `0.0` expecting no alerts, plus one with `None`
   still using the default.
 
-- [ ] **`PUT /products/{id}` cannot clear an optional field and ignores the attempt silently.**
+- [x] **`PUT /products/{id}` cannot clear an optional field and ignores the attempt silently.** (done 2027-01-01)
+  Fixed: `update_product` now builds the `UPDATE` from `prod.model_dump(exclude_unset=True)`, so an
+  explicit `null` clears `category`/`b2b_price_tnd`/`b2c_price_tnd`, and a `ProductUpdate` validator
+  returns 422 for `null` on `name`/`cogs_tnd`/`alert_threshold_pct`/`active`. Check: five new cases in
+  `tests/test_api.py::TestProducts` (clear-to-null read back as `None`, plus 422 per required field
+  with nothing written); all five fail on the old code.
   `api/routes/products.py::update_product` builds the `UPDATE` from fields whose value
   `is not None`, so `{"name": "X", "b2b_price_tnd": null}` (or `"category": null`)
   updates the name, drops the null without a word, and answers 200 with the old B2B
