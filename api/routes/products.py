@@ -54,14 +54,14 @@ def create_product(prod: ProductCreate, db: Session = Depends(get_db), user=Depe
 @router.put("/{product_id}", response_model=ProductResponse)
 def update_product(product_id: int, prod: ProductUpdate, db: Session = Depends(get_db), user=Depends(get_current_user)):
     """Update a product's COGS, prices, or threshold."""
-    # Build dynamic UPDATE
+    # Build dynamic UPDATE from the fields the caller actually sent: an omitted
+    # field is left unchanged, an explicit null clears a nullable column
+    # (ProductUpdate refuses null on the required ones).
     fields = []
     params = {"pid": product_id}
-    for field in ["name", "category", "cogs_tnd", "b2b_price_tnd", "b2c_price_tnd", "alert_threshold_pct", "active"]:
-        val = getattr(prod, field, None)
-        if val is not None:
-            fields.append(f"{field} = :{field}")
-            params[field] = val
+    for field, val in prod.model_dump(exclude_unset=True).items():
+        fields.append(f"{field} = :{field}")
+        params[field] = val
     if not fields:
         raise HTTPException(status_code=400, detail="No fields to update")
 

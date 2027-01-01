@@ -309,7 +309,9 @@ If margin < threshold → trigger alert
 | GET | `/products/margins/latest` | JWT | Get latest margins for all products |
 
 `PUT /thresholds/{product_id}`, `PUT /products/{id}` and `DELETE /products/{id}` return
-`404` for an unknown id. Browser origins allowed to call the API are set with the
+`404` for an unknown id. `PUT /products/{id}` leaves omitted fields unchanged; an explicit
+`null` clears `category`, `b2b_price_tnd` or `b2c_price_tnd`, and is refused with `422` on the
+other fields. Browser origins allowed to call the API are set with the
 comma-separated `CORS_ALLOW_ORIGINS` env var (default `http://localhost:8501`; `*` is ignored).
 
 ---

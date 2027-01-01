@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import src.config as _config
 
@@ -37,6 +37,16 @@ class ProductUpdate(BaseModel):
     b2c_price_tnd: Optional[float] = Field(None, gt=0)
     alert_threshold_pct: Optional[float] = Field(None, ge=0, le=100)
     active: Optional[bool] = None
+
+    # Omitting a field leaves it unchanged; an explicit null clears it. That is
+    # only meaningful for the nullable columns (category, b2b/b2c prices), so
+    # null on a required column is refused (422) rather than silently ignored.
+    @field_validator("name", "cogs_tnd", "alert_threshold_pct", "active")
+    @classmethod
+    def _not_null(cls, v):
+        if v is None:
+            raise ValueError("cannot be null; omit the field to leave it unchanged")
+        return v
 
 
 class ProductResponse(ProductBase):
