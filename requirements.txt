@@ -2,7 +2,7 @@
 # Used by src/ modules (margin_engine, alert_manager, config)
 
 # ---- Core ----
-python-dotenv>=1.2.4
+python-dotenv>=1.2.5
 psycopg[binary]>=3.3.11
 SQLAlchemy>=2.1.10
 pydantic>=2.14.4
